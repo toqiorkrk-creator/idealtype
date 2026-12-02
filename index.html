@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>이상형 조합기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 설레고 장난스러운 연애 심리테스트, 하지만 깔끔하게
+   IDEA: 답을 고를 때마다 캐릭터가 한 겹씩 조립되는 인생네컷 포토카드
+   PICTURE: 실시간으로 바뀌는 SVG 이상형 캐릭터, 결과는 포토카드 한 장
+   COLOUR and TYPE: 딸기우유 핑크 바탕, 진한 체리 핑크 강조, 짙은 자두색 글자 / Jua + Noto Sans KR
+   LAYOUT: 왼쪽 캐릭터, 오른쪽 질문. 600px 아래에선 캐릭터 위, 질문 아래 */
+:root{color-scheme:light dark;
+--bg:light-dark(#fff3f6,#1b1016);--ink:light-dark(#2a1520,#fbecf2);--mute:light-dark(#7d5a69,#c9a5b5);
+--card:light-dark(#ffffff,#2a1922);--soft:light-dark(#ffdbe6,#3d2230);--pink:light-dark(#f2306e,#ff5c8e);
+--line:light-dark(#f3c4d3,#4d2c3b);--lime:#d6f26b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.jua{font-family:Jua,"Noto Sans KR",sans-serif;font-weight:400;line-height:1.1;text-wrap:balance;margin:0}
+.band{padding:clamp(20px,4vw,48px) max(5vw,16px)}
+.wrap{max-width:1100px;margin:0 auto}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.logo{font-family:Jua,sans-serif;font-size:22px;color:var(--pink)}
+.screen{display:none}.screen.on{display:block}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--pink);outline-offset:3px}
+.btn{min-height:52px;padding:0 28px;border-radius:999px;border:0;background:var(--pink);color:#fff;font-family:Jua,sans-serif;font-size:20px}
+.btn.ghost{background:transparent;color:var(--ink);border:2px solid var(--line)}
+.stage{background:var(--soft);border-radius:28px;position:relative;overflow:hidden;aspect-ratio:5/6}
+.stage svg{position:absolute;inset:0;width:100%;height:100%;transition:opacity .35s}
+.stage .dots{position:absolute;inset:0;background:radial-gradient(circle,rgba(255,255,255,.5) 2px,transparent 2.5px) 0 0/22px 22px}
+/* intro */
+.intro{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,5vw,64px);align-items:center}
+.intro h1{font-size:clamp(38px,6vw,60px)}
+.intro h1 em{font-style:normal;color:var(--pink)}
+.intro p{color:var(--mute);max-width:34em;margin:18px 0 28px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 28px;padding:0;list-style:none}
+.chips li{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 14px;font-size:14px}
+/* quiz */
+.quiz{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,4vw,48px);align-items:start}
+.quiz .stage{position:sticky;top:20px}
+.bar{height:10px;background:var(--soft);border-radius:9px;overflow:hidden;margin:6px 0 22px}
+.bar i{display:block;height:100%;background:var(--pink);border-radius:9px;transition:width .3s}
+.qno{font-size:14px;color:var(--mute);display:flex;justify-content:space-between}
+.quiz h2{font-size:clamp(28px,4vw,40px);margin-bottom:6px}
+.hint{color:var(--mute);margin:0 0 20px;font-size:15px}
+.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.opt{text-align:left;min-height:64px;padding:12px 16px;border-radius:18px;border:2px solid var(--line);background:var(--card);display:flex;flex-direction:column;justify-content:center;transition:transform .15s,border-color .15s}
+.opt:hover{border-color:var(--pink);transform:translateY(-2px)}
+.opt b{font-weight:700;font-size:17px}.opt small{color:var(--mute);font-size:13px;line-height:1.4}
+.opt.sel{border-color:var(--pink);background:var(--soft)}
+.nav{display:flex;gap:10px;margin-top:22px}
+.nav .btn{font-size:17px;min-height:46px;padding:0 20px}
+/* result */
+.res{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,4vw,48px);align-items:start}
+.card{background:var(--card);border-radius:30px;padding:16px 16px 20px;box-shadow:0 18px 40px -20px rgba(160,30,80,.45);transform:rotate(-1.5deg)}
+.card .stage{border-radius:20px}
+.card .cap{font-family:Jua,sans-serif;font-size:22px;text-align:center;margin-top:14px;line-height:1.2}
+.card .date{text-align:center;color:var(--mute);font-size:13px}
+.kicker{color:var(--pink);font-weight:700;font-size:15px;margin-bottom:6px}
+.res h2{font-size:clamp(32px,5vw,48px)}
+.desc{font-size:17px;margin:16px 0 22px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 26px;padding:0;list-style:none}
+.tags li{background:var(--soft);border-radius:10px;padding:4px 10px;font-size:14px}
+.tags li span{color:var(--mute);margin-right:4px}
+h3{font-size:24px;margin:0 0 12px}
+.vibes{display:grid;gap:8px;margin-bottom:28px}
+.vrow{display:grid;grid-template-columns:5.5em minmax(0,1fr) 3em;gap:10px;align-items:center;font-size:15px}
+.vrow .t{height:14px;background:var(--soft);border-radius:9px;overflow:hidden}
+.vrow .t i{display:block;height:100%;background:var(--pink);border-radius:9px}
+.vrow .n{text-align:right;font-variant-numeric:tabular-nums;color:var(--mute)}
+.celebs{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin-bottom:10px}
+.celeb{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:14px 16px}
+.celeb .rank{display:inline-block;background:var(--lime);color:#2a1520;border-radius:8px;padding:0 8px;font-size:13px;font-weight:700}
+.celeb .nm{font-family:Jua,sans-serif;font-size:24px;margin:6px 0 2px}
+.celeb .job{color:var(--mute);font-size:13px}
+.celeb p{margin:6px 0 0;font-size:14px;line-height:1.5}
+.note{font-size:13px;color:var(--mute);margin:8px 0 24px}
+.acts{display:flex;flex-wrap:wrap;gap:10px}
+.modal{position:fixed;inset:0;background:rgba(20,8,14,.7);display:grid;place-items:center;padding:16px;z-index:9}.modal[hidden]{display:none}
+.mbox{background:var(--card);border-radius:24px;padding:18px;max-width:420px;width:100%;text-align:center;max-height:94vh;overflow:auto}
+.mbox img{width:100%;border-radius:14px;margin:8px 0 14px}.mbox p{margin:0;font-size:15px}
+footer{color:var(--mute);font-size:13px;text-align:center}
+@media(max-width:720px){
+ .intro,.quiz,.res{grid-template-columns:minmax(0,1fr)}
+ .intro .stage{max-width:320px;margin:0 auto;width:100%}
+ .quiz .stage{position:relative;top:0;max-width:220px;margin:0 auto;width:100%}
+ .card{max-width:340px;margin:0 auto}
+ .opts{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+}
+@media(max-width:380px){.opts{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}.card{transform:none}}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+<header><div class="logo">이상형 조합기</div><div id="qcount" style="color:var(--mute);font-size:14px"></div></header>
+</div></div>
+
+<main class="band" style="padding-top:0"><div class="wrap">
+
+<section id="intro" class="screen on">
+ <div class="intro">
+  <div>
+   <h1>골라 담으면 완성되는<br><em>나만의 이상형</em></h1>
+   <p>머리 길이와 앞머리, 얼굴형, 안경, 퍼스널컬러, 옷차림, 향수와 목소리, 성격, 주량과 흡연까지. 하나씩 고를 때마다 캐릭터가 조립되고, 마지막엔 이상형 프로필과 분위기가 닮은 여자 연예인을 알려드려요.</p>
+   <ul class="chips"><li>헤어·앞머리</li><li>얼굴형</li><li>쌍꺼풀</li><li>웃음 포인트</li><li>안경</li><li>퍼스널컬러</li><li>체격</li><li>패션</li><li>액세서리</li><li>향수</li><li>목소리</li><li>성격</li><li>주량·흡연</li><li>연락·데이트</li></ul>
+   <button class="btn" id="start">테스트 시작하기</button>
+  </div>
+  <div class="stage"><div class="dots"></div><div id="introAv"></div></div>
+ </div>
+</section>
+
+<section id="quiz" class="screen">
+ <div class="quiz">
+  <div class="stage"><div class="dots"></div><div id="quizAv"></div></div>
+  <div>
+   <div class="qno"><span id="qno"></span><span id="qcat"></span></div>
+   <div class="bar"><i id="prog"></i></div>
+   <h2 id="qt"></h2>
+   <p class="hint" id="qh"></p>
+   <div class="opts" id="opts"></div>
+   <div class="nav"><button class="btn ghost" id="back">이전</button></div>
+  </div>
+ </div>
+</section>
+
+<section id="result" class="screen">
+ <div class="res">
+  <div class="card">
+   <div class="stage"><div class="dots"></div><div id="resAv"></div></div>
+   <div class="cap" id="cap"></div>
+   <div class="date" id="date"></div>
+  </div>
+  <div>
+   <div class="kicker">당신의 최종 이상형은</div>
+   <h2 id="rt"></h2>
+   <p class="desc" id="rd"></p>
+   <ul class="tags" id="tags"></ul>
+   <h3>분위기 분석</h3>
+   <div class="vibes" id="vibes"></div>
+   <h3>분위기가 닮은 연예인</h3>
+   <div class="celebs" id="celebs"></div>
+   <p class="note">연예인 추천은 헤어·스타일·전체적인 이미지 분위기만으로 고른 재미용 결과예요. 주량·흡연·연락 스타일 같은 생활 습관 답변은 반영하지 않았고, 실제 인물의 습관과는 관계없어요.</p>
+   <div class="acts">
+    <button class="btn" id="save">이미지 저장</button>
+    <button class="btn ghost" id="copy">결과 복사하기</button>
+    <button class="btn ghost" id="retry">다시 하기</button>
+   </div>
+  </div>
+ </div>
+</section>
+
+</div></main>
+<div id="modal" class="modal" hidden><div class="mbox"><p id="mmsg">이미지를 길게 누르거나 우클릭해서 저장하세요.</p><img id="mimg" alt="이상형 결과 이미지"><button class="btn" id="mclose">닫기</button></div></div>
+<footer class="band">재미로만 즐겨 주세요 · 이상형은 언제든 바뀔 수 있어요</footer>
+
+<script>
+{
+const VIBE={pure:'청순',chic:'시크',lovely:'러블리',crush:'걸크러시',smart:'지적',sporty:'건강미'};
+const ADJ={pure:'청순한',chic:'시크한',lovely:'러블리한',crush:'걸크러시',smart:'지적인',sporty:'건강미 넘치는'};
+
+const Q=[
+ {id:'hair',cat:'헤어',l:'머리',q:'머리 길이는?',h:'캐릭터 머리가 바로 바뀌어요.',o:[
+  {k:'short',t:'숏컷',s:'목선이 드러나는 짧은 머리',v:{crush:2,sporty:1}},
+  {k:'bob',t:'단발',s:'턱선에서 찰랑',v:{smart:1,chic:1,lovely:1}},
+  {k:'med',t:'중단발',s:'어깨에 닿는 길이',v:{lovely:1,smart:1}},
+  {k:'long',t:'긴 생머리',s:'쭉 뻗은 스트레이트',v:{pure:3}},
+  {k:'wave',t:'긴 웨이브',s:'굵게 넘실거리는 컬',v:{lovely:2,crush:1}}]},
+ {id:'color',cat:'헤어',l:'머리색',q:'머리 색은?',o:[
+  {k:'black',t:'흑발',s:'자연스러운 검은 머리',v:{pure:2,smart:1}},
+  {k:'brown',t:'다크 브라운',s:'은은한 갈색',v:{lovely:1,pure:1}},
+  {k:'light',t:'밝은 브라운',s:'햇빛에 반짝이는 톤',v:{lovely:1,chic:1}},
+  {k:'bleach',t:'탈색 블론드',s:'눈에 확 띄는 컬러',v:{crush:3}}]},
+ {id:'bangs',cat:'헤어',l:'앞머리',q:'앞머리는?',o:[
+  {k:'soft',t:'시스루뱅',s:'이마가 살짝 비치는 소프트뱅',v:{lovely:2,pure:1}},
+  {k:'full',t:'풀뱅',s:'눈썹을 덮는 일자 앞머리',v:{lovely:1,crush:1,chic:1}},
+  {k:'side',t:'사이드뱅',s:'옆으로 넘긴 긴 앞머리',v:{smart:1,chic:1,pure:1}},
+  {k:'no',t:'앞머리 없음',s:'이마를 시원하게',v:{chic:1,smart:1}}]},
+ {id:'face',cat:'얼굴',l:'얼굴형',q:'얼굴형은?',o:[
+  {k:'egg',t:'계란형',s:'갸름하고 매끈한 라인',v:{pure:1,smart:1}},
+  {k:'round',t:'둥근형',s:'볼살이 귀여운 동안형',v:{lovely:2}},
+  {k:'heart',t:'V라인',s:'턱끝이 뾰족한 하트형',v:{lovely:1,chic:1}},
+  {k:'angular',t:'각진 턱선',s:'또렷한 사각 라인',v:{chic:2,crush:1}},
+  {k:'long',t:'긴 얼굴형',s:'세로로 길쭉한 성숙한 인상',v:{smart:1,chic:1}}]},
+ {id:'eye',cat:'얼굴',l:'눈매',q:'눈매는?',o:[
+  {k:'mono',t:'무쌍',s:'담백하고 깔끔한 눈',v:{chic:2,pure:1}},
+  {k:'inner',t:'속쌍',s:'은근하게 접히는 라인',v:{pure:1,smart:1}},
+  {k:'outer',t:'겉쌍',s:'또렷하고 큰 눈',v:{lovely:2}}]},
+ {id:'smile',cat:'얼굴',l:'웃을 때',q:'웃을 때 매력 포인트는?',o:[
+  {k:'dimple',t:'보조개',s:'양 볼에 쏙',v:{lovely:2}},
+  {k:'eyesmile',t:'반달 눈웃음',s:'애교살이 도톰하게',v:{lovely:1,pure:1}},
+  {k:'fang',t:'덧니',s:'웃을 때 살짝 보이는',v:{lovely:1,crush:1}},
+  {k:'none',t:'도도한 무표정',s:'가끔 웃어야 더 설레요',v:{chic:2}}]},
+ {id:'glasses',cat:'얼굴',l:'안경',q:'안경은?',o:[
+  {k:'horn',t:'뿔테',s:'두꺼운 동그란 뿔테',v:{smart:3}},
+  {k:'half',t:'반뿔테',s:'위만 두꺼운 단정한 테',v:{smart:2,chic:1}},
+  {k:'gold',t:'얇은 금테',s:'가볍고 은은한 메탈',v:{smart:1,pure:1}},
+  {k:'off',t:'안경 없음',s:'맨눈이 좋아',v:{}}]},
+ {id:'skin',cat:'얼굴',l:'피부',q:'피부톤은?',o:[
+  {k:'light',t:'밝은 피부',s:'하얗고 맑은 톤',v:{pure:2}},
+  {k:'nat',t:'자연스러운 피부',s:'건강한 중간 톤',v:{lovely:1,smart:1}},
+  {k:'tan',t:'구릿빛 피부',s:'햇볕에 그을린 톤',v:{sporty:3,crush:1}}]},
+ {id:'pcolor',cat:'컬러',l:'퍼스널컬러',q:'퍼스널컬러는?',h:'캐릭터 배경과 립 컬러가 바뀌어요.',o:[
+  {k:'spring',t:'봄 웜',s:'코랄, 피치처럼 화사한',v:{lovely:2}},
+  {k:'summer',t:'여름 쿨',s:'로즈, 라벤더처럼 맑은',v:{pure:2}},
+  {k:'autumn',t:'가을 웜',s:'브릭, 카멜처럼 깊은',v:{smart:1,sporty:1}},
+  {k:'winter',t:'겨울 쿨',s:'레드, 블랙처럼 선명한',v:{chic:2,crush:1}}]},
+ {id:'height',cat:'체형',l:'키',q:'키는?',o:[
+  {k:'s',t:'아담한 편',s:'150cm대',v:{lovely:2}},
+  {k:'m',t:'보통',s:'160cm 언저리',v:{pure:1}},
+  {k:'l',t:'큰 편',s:'168cm 이상',v:{chic:2,sporty:1}}]},
+ {id:'build',cat:'체형',l:'체격',q:'체격은?',o:[
+  {k:'slim',t:'슬림',s:'가늘고 여리여리',v:{pure:1,chic:1}},
+  {k:'fit',t:'탄탄',s:'운동으로 다져진',v:{sporty:3}},
+  {k:'avg',t:'보통',s:'딱 적당한',v:{pure:1}},
+  {k:'soft',t:'포근한 체형',s:'안으면 폭신한',v:{lovely:2}}]},
+ {id:'outfit',cat:'패션',l:'옷',q:'평소 옷차림은?',o:[
+  {k:'casual',t:'캐주얼',s:'티셔츠에 가디건',v:{pure:1,sporty:1}},
+  {k:'fem',t:'페미닌',s:'원피스, 블라우스',v:{lovely:2,pure:2}},
+  {k:'office',t:'오피스룩',s:'셔츠에 블레이저',v:{smart:2,chic:1}},
+  {k:'street',t:'스트릿',s:'후드에 와이드 팬츠',v:{crush:2,chic:1}},
+  {k:'sporty',t:'애슬레저',s:'트레이닝 집업, 레깅스',v:{sporty:3}},
+  {k:'knit',t:'꾸안꾸 니트',s:'목폴라 니트에 슬랙스',v:{pure:1,smart:1,lovely:1}},
+  {k:'y2k',t:'Y2K 하이틴',s:'베이비티에 카고 팬츠',v:{lovely:2,crush:1}}]},
+ {id:'makeup',cat:'패션',l:'메이크업',q:'메이크업 스타일은?',o:[
+  {k:'nat',t:'거의 생얼',s:'선크림에 립밤 정도',v:{pure:2,sporty:1}},
+  {k:'daily',t:'데일리 메이크업',s:'자연스럽게 화사한',v:{lovely:1,smart:1}},
+  {k:'full',t:'풀 메이크업',s:'아이라인에 진한 립',v:{chic:2,crush:1}}]},
+ {id:'acc',cat:'패션',l:'액세서리',q:'액세서리는?',o:[
+  {k:'none',t:'안 하는 편',s:'맨몸이 제일 편해',v:{pure:1,sporty:1}},
+  {k:'earring',t:'링 귀걸이',s:'귀에 포인트',v:{chic:1,crush:1}},
+  {k:'necklace',t:'얇은 목걸이',s:'은은하게 반짝',v:{pure:1,smart:1}},
+  {k:'watch',t:'손목시계',s:'가죽 스트랩 시계',v:{smart:1,chic:1}},
+  {k:'full',t:'풀 액세서리',s:'귀걸이, 목걸이, 시계까지',v:{crush:2}}]},
+ {id:'perfume',cat:'분위기',l:'향',q:'그녀에게서 나는 향은?',o:[
+  {k:'soap',t:'비누·코튼',s:'갓 빨래한 깨끗한 향',v:{pure:2}},
+  {k:'floral',t:'플로럴',s:'은은한 꽃향기',v:{lovely:2}},
+  {k:'citrus',t:'시트러스',s:'상큼한 귤·자몽',v:{sporty:2}},
+  {k:'musk',t:'머스크·우디',s:'포근하고 묵직한',v:{chic:2,smart:1}},
+  {k:'vanilla',t:'바닐라',s:'달달하고 따뜻한',v:{lovely:1,crush:1}}]},
+ {id:'voice',cat:'분위기',l:'목소리',q:'목소리 톤은?',o:[
+  {k:'high',t:'맑은 하이톤',s:'귀가 맑아지는',v:{lovely:2}},
+  {k:'low',t:'차분한 중저음',s:'듣고 있으면 편안한',v:{smart:2,chic:1}},
+  {k:'husky',t:'허스키',s:'살짝 갈라지는 매력',v:{crush:2}},
+  {k:'soft',t:'나긋나긋',s:'ASMR 같은 속삭임',v:{pure:2}},
+  {k:'tension',t:'하이텐션',s:'리액션 장인',v:{sporty:1,lovely:1}}]},
+ {id:'mbti',cat:'성격',l:'성격',q:'성격은?',o:[
+  {k:'bright',t:'밝고 명랑',s:'같이 있으면 기분 좋아지는',v:{lovely:1,sporty:2}},
+  {k:'clown',t:'웃긴 광대',s:'모임의 분위기 메이커',v:{sporty:1,crush:1,lovely:1}},
+  {k:'calm',t:'차분하고 다정',s:'조용히 챙겨 주는',v:{pure:1,smart:2}},
+  {k:'odd',t:'엉뚱한 4차원',s:'예측 불가 매력',v:{lovely:2}},
+  {k:'tsun',t:'츤데레',s:'겉은 무심, 속은 따뜻',v:{chic:2,crush:1}},
+  {k:'leader',t:'똑 부러지는 리더',s:'일도 연애도 주도적',v:{smart:2,crush:1}},
+  {k:'shy',t:'수줍은 낯가림',s:'친해지면 수다쟁이',v:{pure:2}},
+  {k:'cool',t:'쿨하고 털털',s:'뒤끝 없는 성격',v:{crush:2,sporty:1}},
+  {k:'aegyo',t:'애교 만점',s:'말끝마다 하트',v:{lovely:3}}]},
+ {id:'drink',cat:'생활',l:'주량',q:'주량은?',h:'생활 습관은 캐릭터 설명에만 반영돼요.',o:[
+  {k:'0',t:'술은 안 마셔요',s:'논알콜 파'},
+  {k:'1',t:'한두 잔',s:'분위기만 즐기는'},
+  {k:'2',t:'소주 한 병',s:'적당히 마실 줄 아는'},
+  {k:'3',t:'술고래',s:'끝까지 남는 술친구'}]},
+ {id:'smoke',cat:'생활',l:'흡연',q:'흡연은?',o:[
+  {k:'no',t:'비흡연자',s:'담배는 안 돼요'},
+  {k:'any',t:'상관없어요',s:'본인 선택이죠'},
+  {k:'yes',t:'흡연자도 좋아요',s:'같이 바람 쐬러'}]},
+ {id:'contact',cat:'연애',l:'연락',q:'연락 스타일은?',o:[
+  {k:'fast',t:'칼답',s:'1분 안에 답장'},
+  {k:'slow',t:'느긋한 답장',s:'대신 만나면 집중'},
+  {k:'call',t:'전화파',s:'문자보다 목소리'},
+  {k:'emoji',t:'이모티콘 폭탄',s:'카톡마다 이모티콘'}]},
+ {id:'date',cat:'연애',l:'데이트',q:'함께하고 싶은 데이트는?',o:[
+  {k:'cafe',t:'카페·전시회',s:'조용히 오래 대화',v:{pure:1,smart:1}},
+  {k:'food',t:'맛집 투어',s:'웨이팅도 즐겁게',v:{lovely:1}},
+  {k:'home',t:'집에서 영화',s:'편하게 뒹굴뒹굴',v:{pure:1,chic:1}},
+  {k:'act',t:'여행·액티비티',s:'캠핑, 등산, 서핑',v:{sporty:2,crush:1}}]}
+];
+
+const CELEB={
+ pure:[['수지','가수·배우','맑은 인상에 자연스러운 긴 머리가 잘 어울리는 대표 청순 이미지'],['아이유','가수·배우','작고 단정한 이목구비, 수수하면서 다정한 분위기'],['고윤정','배우','밝은 피부와 또렷한 눈매의 청초한 분위기'],['아이린','Red Velvet','단아하고 깨끗한 얼굴선이 돋보이는 이미지']],
+ chic:[['한소희','배우','무심한 표정에서 나오는 도시적인 분위기'],['카리나','aespa','선이 뚜렷하고 차가운 듯 세련된 인상'],['정호연','배우·모델','큰 키와 담백한 눈매의 모델 같은 분위기']],
+ lovely:[['박보영','배우','아담하고 사랑스러운 이미지의 대명사'],['장원영','IVE','화사한 웃음과 또렷한 눈이 돋보이는 러블리 이미지'],['안유진','IVE','밝고 생기 있는 분위기'],['신민아','배우','부드럽고 사랑스러운 미소']],
+ crush:[['제니','BLACKPINK','스트릿과 하이패션을 오가는 당당한 분위기'],['화사','MAMAMOO','개성 강한 스타일과 자신감 있는 무대 이미지'],['이효리','가수','시원시원하고 털털한 걸크러시 이미지']],
+ smart:[['김태리','배우','단정한 흑발과 또렷한 눈빛의 지적인 분위기'],['박은빈','배우','차분하고 똑 부러지는 이미지'],['송혜교','배우','단아하고 우아한 분위기'],['김고은','배우','담백한 눈매와 깊이 있는 분위기']],
+ sporty:[['소유','가수','건강하고 탄탄한 이미지로 알려진 건강미 아이콘'],['이성경','배우·모델','큰 키에 밝고 시원한 에너지'],['한예슬','배우','화사하고 건강한 피부톤의 이미지']]
+};
+
+const BANG={soft:'에 시스루뱅',full:'에 일자 풀뱅',side:'에 옆으로 넘긴 사이드뱅',no:''};
+const GLP={horn:', 동그란 뿔테 안경까지',half:', 단정한 반뿔테 안경까지',gold:', 얇은 금테 안경까지',off:''};
+const SMILE={dimple:'웃으면 양 볼에 보조개가 쏙 들어가요.',eyesmile:'웃을 때 눈이 반달이 되고 애교살이 도톰해져요.',fang:'웃을 때 살짝 보이는 덧니가 포인트예요.',none:'평소엔 도도한 무표정이라 가끔 웃을 때 더 설레요.'};
+const FACEP={egg:'계란형 얼굴',round:'동그란 얼굴',heart:'V라인 얼굴',angular:'턱선이 또렷한 얼굴',long:'길고 갸름한 얼굴'};
+const BUILD={slim:'슬림한',fit:'탄탄한',avg:'적당한',soft:'포근한'};
+const ACC={none:', 액세서리는 거의 안 해요',earring:', 링 귀걸이로 포인트를 줘요',necklace:', 얇은 목걸이를 늘 하고 다녀요',watch:', 손목엔 늘 시계를 차고 있어요',full:', 귀걸이부터 시계까지 액세서리를 풀로 해요'};
+const PERF={soap:'갓 빨래한 비누·코튼',floral:'은은한 플로럴',citrus:'상큼한 시트러스',musk:'포근한 머스크·우디',vanilla:'달달한 바닐라'};
+const VOICE={high:'맑은 하이톤이에요',low:'차분한 중저음이에요',husky:'살짝 허스키해요',soft:'ASMR처럼 나긋나긋해요',tension:'하이텐션 리액션 장인이에요'};
+const MB={bright:'늘 밝고 명랑해서 같이 있으면 기분이 좋아지는 성격에',clown:'모임마다 분위기를 책임지는 웃긴 광대 타입에',calm:'말수는 적어도 세심하게 챙겨 주는 성격에',odd:'예상 못 한 말로 자꾸 웃게 만드는 4차원 성격에',tsun:'무심한 척하면서 다 챙겨 주는 츤데레 성격에',leader:'일도 연애도 똑 부러지게 이끄는 리더 타입에',shy:'처음엔 낯을 가리지만 친해지면 수다쟁이가 되는 성격에',cool:'쿨하고 털털해서 뒤끝 없는 성격에',aegyo:'말끝마다 하트가 붙는 애교 만점 성격에'};
+const DRINK={'0':'술은 안 마시지만 술자리 분위기는 누구보다 잘 맞춰 주는','1':'한두 잔이면 볼이 발그레해지는','2':'소주 한 병까진 끄떡없는','3':'술자리 끝까지 함께 남아 주는 든든한 술친구 같은'};
+const SMOKE={no:'담배는 피우지 않아요.',any:'흡연 여부는 크게 상관없어요.',yes:'가끔 같이 바람 쐬러 나가는 흡연자예요.'};
+const CONTACT={fast:'연락은 칼답 스타일이고,',slow:'답장은 느긋해도 만나면 온전히 집중해 주고,',call:'문자보다 전화를 좋아하고,',emoji:'카톡마다 이모티콘을 아낌없이 보내고,'};
+const DT={cafe:'카페나 전시회에서 조용히 오래 이야기 나누는 데이트를 좋아해요.',food:'웨이팅도 즐겁게 하는 맛집 투어 데이트를 좋아해요.',home:'집에서 영화 보며 뒹구는 편한 데이트를 좋아해요.',act:'캠핑이나 여행처럼 몸으로 부딪히는 데이트를 좋아해요.'};
+
+const DEF={hair:'long',color:'black',bangs:'no',face:'egg',eye:'inner',smile:'base',glasses:'off',skin:'nat',pcolor:'',build:'avg',outfit:'casual',makeup:'daily',acc:'none'};
+let A={},step=0;
+const $=id=>document.getElementById(id);
+
+const SK={light:'#fde4d6',nat:'#f2c8a4',tan:'#c88e63'};
+const HC={black:'#1c1517',brown:'#5b3a29',light:'#a0714a',bleach:'#e6cd92'};
+const PC={spring:{bg:'#ffd9bf',lip:'#f2694f'},summer:{bg:'#d6e2f5',lip:'#e0688c'},autumn:{bg:'#e6c9a0',lip:'#a9472f'},winter:{bg:'#dcdde8',lip:'#c0163c'}};
+const BACK={
+ short:'M84 150 Q78 62 150 58 Q222 62 216 150 Q214 182 204 194 L96 194 Q86 182 84 150Z',
+ bob:'M80 140 Q78 56 150 54 Q222 56 220 140 L226 216 Q150 232 74 216Z',
+ med:'M80 140 Q78 56 150 54 Q222 56 220 140 L230 262 Q150 276 70 262Z',
+ long:'M80 140 Q78 56 150 54 Q222 56 220 140 L234 336 Q150 350 66 336Z',
+ wave:'M80 140 Q78 56 150 54 Q222 56 220 140 Q240 180 222 218 Q242 258 224 294 Q246 324 232 342 Q150 356 68 342 Q54 324 76 294 Q58 258 78 218 Q60 180 80 140Z'};
+const SIDE={
+ med:'M86 136 Q78 200 86 266 L112 266 Q104 200 108 150Z',
+ long:'M86 136 Q76 240 88 340 L116 340 Q104 240 108 150Z',
+ wave:'M86 136 Q70 188 86 228 Q68 272 86 340 L114 340 Q98 284 112 236 Q96 194 108 150Z'};
+const FACE={
+ egg:'M88 140 Q88 74 150 72 Q212 74 212 140 Q210 196 150 214 Q90 196 88 140Z',
+ round:'M86 142 Q86 72 150 70 Q214 72 214 142 Q214 206 150 214 Q86 206 86 142Z',
+ heart:'M88 138 Q88 72 150 70 Q212 72 212 138 Q206 188 150 218 Q94 188 88 138Z',
+ angular:'M88 140 Q88 72 150 70 Q212 72 212 140 L210 182 Q204 208 150 214 Q96 208 90 182Z',
+ long:'M91 136 Q91 66 150 64 Q209 66 209 136 Q208 204 150 222 Q92 204 91 136Z'};
+const FRONT={
+ no:'M88 148 Q84 68 150 66 Q216 68 212 148 Q206 104 162 94 Q152 106 146 94 Q98 100 88 148Z',
+ soft:'M88 148 Q84 66 150 64 Q216 66 212 148 Q210 124 200 123 Q186 126 178 112 Q168 127 150 124 Q134 127 124 112 Q114 126 100 123 Q92 126 88 148Z',
+ full:'M88 150 Q84 64 150 62 Q216 64 212 150 Q212 134 205 133 Q150 138 95 133 Q88 134 88 150Z',
+ side:'M88 150 Q84 66 150 64 Q216 66 212 150 Q210 116 186 102 Q150 104 120 124 Q100 134 88 150Z'};
+const BODY='M56 360 Q60 262 150 248 Q240 262 244 360Z';
+const mir=s=>`${s}<g transform="translate(300 0) scale(-1 1)">${s}</g>`;
+const GOLD='#d2a645';
+
+function outfit(k){
+ if(k==='fem')return `<path d="${BODY}" fill="#f5a2bc"/>`+[[95,310],[130,335],[175,300],[205,330],[150,315],[110,350],[195,352]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="4" fill="#fff" opacity=".75"/>`).join('')+mir('<path d="M124 251 Q114 278 146 272 Q150 264 150 256Z" fill="#fff"/>');
+ if(k==='office')return `<path d="${BODY}" fill="#fbfbfb"/>`+mir('<path d="M56 360 Q60 264 128 250 L150 306 L138 360Z" fill="#2f3650"/><path d="M128 250 L140 290 L132 296" fill="none" stroke="#454d6b" stroke-width="3"/>')+'<circle cx="150" cy="320" r="3" fill="#bbb"/><circle cx="150" cy="340" r="3" fill="#bbb"/>';
+ if(k==='street')return `<path d="${BODY}" fill="#3b3a40"/><path d="M108 254 Q150 296 192 254 Q172 240 150 242 Q128 240 108 254Z" fill="#29282d"/><path d="M138 276 L136 318 M162 276 L164 318" stroke="#e8e8e8" stroke-width="3" stroke-linecap="round"/><path d="M100 340 L200 340" stroke="#29282d" stroke-width="4"/>`;
+ if(k==='sporty')return `<path d="${BODY}" fill="#2c64d8"/>`+mir('<path d="M66 316 Q84 266 132 252" stroke="#fff" stroke-width="6" fill="none"/>')+'<path d="M150 262 L150 360" stroke="#cfdcf7" stroke-width="3"/><path d="M134 250 L150 266 L166 250" fill="none" stroke="#1d4bb0" stroke-width="5"/>';
+ if(k==='knit')return `<path d="${BODY}" fill="#e6d3b8"/>`+[74,90,106,122,138,150,162,178,194,210,226].map(x=>`<path d="M${x} ${x<100||x>200?300:262} L${x} 360" stroke="#d2bb99" stroke-width="2"/>`).join('')+'<rect x="128" y="226" width="44" height="36" rx="12" fill="#e6d3b8"/><path d="M132 236 H168 M132 246 H168" stroke="#d2bb99" stroke-width="2"/>';
+ if(k==='y2k')return `<path d="${BODY}" fill="#bfe2ff"/><path d="M128 252 Q150 272 172 252" stroke="#ff8fb3" stroke-width="6" fill="none"/><path d="M150 330 C130 312 136 296 150 306 C164 296 170 312 150 330Z" fill="#ff8fb3"/><path d="M60 330 Q66 290 92 270" stroke="#ff8fb3" stroke-width="5" fill="none"/><path d="M240 330 Q234 290 208 270" stroke="#ff8fb3" stroke-width="5" fill="none"/>`;
+ return `<path d="${BODY}" fill="#f3efe6"/>`+mir('<path d="M56 360 Q60 262 126 250 L136 360Z" fill="#8fb4d6"/>')+'<path d="M128 252 Q150 274 172 252" stroke="#d6cfc1" stroke-width="4" fill="none"/>';
+}
+
+function av(s){
+ s={...DEF,...s};
+ const sk=SK[s.skin],hc=HC[s.color],ink='#2b1d22';
+ const H='transform="translate(150 170) scale(1.12) translate(-150 -150)"';
+ const B='transform="translate(150 360) scale(.88) translate(-150 -360)"';
+ let eye;
+ if(s.smile==='eyesmile')eye=`<path d="M119 155 Q127 145 135 155" stroke="${ink}" stroke-width="3.4" fill="none" stroke-linecap="round"/>`;
+ else{
+  const e={mono:[6.5,3.6],inner:[5,6.2],outer:[5.6,7]}[s.eye];
+  eye=`<ellipse cx="127" cy="152" rx="${e[0]}" ry="${e[1]}" fill="${ink}"/><circle cx="129" cy="${150-e[1]/3}" r="1.5" fill="#fff"/>`;
+  if(s.eye==='inner')eye+='<path d="M120 142 Q127 139 134 142" stroke="'+ink+'" stroke-width="1.4" fill="none" stroke-linecap="round" opacity=".5"/>';
+  if(s.eye==='outer')eye+='<path d="M119 141 Q127 136 135 141" stroke="'+ink+'" stroke-width="2" fill="none" stroke-linecap="round" opacity=".75"/>';
+ }
+ if(s.makeup==='full'&&s.smile!=='eyesmile')eye+=`<path d="M133 149 L139 145" stroke="${ink}" stroke-width="2.2" stroke-linecap="round"/>`;
+ const brow=hc==='#e6cd92'?'#b08a58':hc;
+ eye+=`<path d="M119 129 Q127 126 135 128" stroke="${brow}" stroke-width="2.6" stroke-linecap="round" fill="none" opacity=".85"/>`;
+ const blush={nat:.22,daily:.38,full:.5}[s.makeup];
+ const pc=PC[s.pcolor];
+ const lip=pc?pc.lip:{nat:'#d9827f',daily:'#e0607a',full:'#c5203d'}[s.makeup];
+ let mouth=s.makeup==='full'
+  ?`<path d="M144 189 Q150 186 156 189 Q150 197 144 189Z" fill="${lip}"/>`
+  :`<path d="M145 190 Q150 194 155 190" stroke="${lip}" stroke-width="2.6" fill="none" stroke-linecap="round"/>`;
+ if(s.smile==='fang')mouth=`<path d="M143 187 Q150 188 157 187 Q155 198 150 198 Q145 198 143 187Z" fill="#b8475a"/><path d="M145 187.5 L147 191.5 L149 188Z" fill="#fff"/>`;
+ if(s.smile==='dimple'||s.smile==='eyesmile')mouth=`<path d="M143 187 Q150 188 157 187 Q155 198 150 198 Q145 198 143 187Z" fill="#b8475a"/><path d="M146 195 Q150 192 154 195 Q150 198.5 146 195Z" fill="#f08a9c"/>`;
+ if(s.smile==='none')mouth=`<path d="M146 192 H154" stroke="${lip}" stroke-width="2.4" stroke-linecap="round"/>`;
+ const dimple=s.smile==='dimple'?mir('<circle cx="136" cy="192" r="1.6" fill="#000" opacity=".16"/>'):'';
+ let gl='';
+ if(s.glasses==='horn')gl=`<g fill="none" stroke="${ink}" stroke-width="3.4">${mir('<circle cx="127" cy="151" r="16"/><path d="M111 148 L88 144"/>')}<path d="M143 149 Q150 145 157 149"/></g>`;
+ if(s.glasses==='half')gl=`<g fill="none">${mir(`<rect x="110" y="140" width="34" height="23" rx="9" stroke="#a5a5a5" stroke-width="1.4"/><path d="M111 147 Q111 140 119 140 H136 Q144 140 144 147" stroke="${ink}" stroke-width="4.4" stroke-linecap="round"/><path d="M111 145 L88 142" stroke="${ink}" stroke-width="2.2"/>`)}<path d="M144 145 Q150 142 156 145" stroke="${ink}" stroke-width="2.2"/></g>`;
+ if(s.glasses==='gold')gl=`<g fill="none" stroke="${GOLD}" stroke-width="1.8">${mir('<circle cx="127" cy="151" r="15"/><path d="M112 148 L88 144"/>')}<path d="M142 149 Q150 145 158 149"/></g>`;
+ const has=a=>s.acc===a||s.acc==='full';
+ const ear=has('earring')?mir(`<circle cx="87" cy="170" r="5.5" fill="none" stroke="${GOLD}" stroke-width="2.2"/>`):'';
+ const neck=has('necklace')?`<path d="M134 240 Q150 262 166 240" stroke="${GOLD}" stroke-width="1.8" fill="none"/><circle cx="150" cy="253" r="3.4" fill="${GOLD}"/>`:'';
+ const watch=has('watch')?`<path d="M50 360 L62 306 L88 308 L80 360Z" fill="${sk}"/><rect x="58" y="268" width="38" height="44" rx="19" fill="${sk}"/><path d="M58 318 L88 320 L86 334 L55 332Z" fill="#5d3b2b"/><circle cx="72" cy="326" r="8" fill="#fbf7ef" stroke="${GOLD}" stroke-width="2.6"/>`:'';
+ const sx={slim:.88,fit:1,avg:.95,soft:1.07}[s.build];
+ const bg=pc?`<rect width="300" height="360" fill="${pc.bg}"/><circle cx="150" cy="160" r="120" fill="#fff" opacity=".35"/>`:'';
+ return `<svg viewBox="0 0 300 360" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="조합된 이상형 캐릭터">
+ ${bg}
+ <g ${H}><path d="${BACK[s.hair]}" fill="${hc}"/></g>
+ <rect x="138" y="200" width="24" height="70" rx="10" fill="${sk}"/>
+ <g ${B}><g transform="translate(150 0) scale(${sx} 1) translate(-150 0)">${outfit(s.outfit)}</g>${s.outfit==='knit'?'':neck}</g>
+ <g ${H}>${SIDE[s.hair]?mir(`<path d="${SIDE[s.hair]}" fill="${hc}"/>`):''}</g>
+ <g ${B}>${watch}</g>
+ <g ${H}>
+ <circle cx="88" cy="154" r="10" fill="${sk}"/><circle cx="212" cy="154" r="10" fill="${sk}"/>
+ ${ear}
+ <path d="${FACE[s.face]}" fill="${sk}"/>
+ <circle cx="112" cy="172" r="10" fill="#ff7f9a" opacity="${blush}"/><circle cx="188" cy="172" r="10" fill="#ff7f9a" opacity="${blush}"/>
+ ${mir(eye)}
+ ${mouth}${dimple}
+ <path d="${FRONT[s.bangs]}" fill="${hc}"/>
+ ${gl}
+ </g>
+ </svg>`;
+}
+
+/* intro: 랜덤 캐릭터가 바뀌며 보여 주는 한 가지 움직임 */
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const randLook=()=>{const r={};Q.forEach(q=>{if(q.id in DEF)r[q.id]=pick(q.o).k});return r};
+$('introAv').innerHTML=av(randLook());
+let timer=null;
+if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+ $('introAv').style.transition='opacity .25s';
+ timer=setInterval(()=>{const el=$('introAv');el.style.opacity=0;setTimeout(()=>{el.innerHTML=av(randLook());el.style.opacity=1},250)},1700);
+}
+$('qcount').textContent=`질문 ${Q.length}개 · 약 3분`;
+
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));window.scrollTo({top:0})}
+
+function renderQ(){
+ const q=Q[step];
+ $('qno').textContent=`Q${step+1} / ${Q.length}`;
+ $('qcat').textContent=q.cat;
+ $('prog').style.width=(step/Q.length*100)+'%';
+ $('qt').textContent=q.q;
+ $('qh').textContent=q.h||'하나를 골라 주세요.';
+ $('opts').innerHTML=q.o.map(o=>`<button class="opt${A[q.id]===o.k?' sel':''}" data-k="${o.k}"><b>${o.t}</b><small>${o.s}</small></button>`).join('');
+ $('back').style.visibility=step?'visible':'hidden';
+ $('quizAv').innerHTML=av(A);
+}
+
+let busy=false;
+$('opts').addEventListener('click',e=>{
+ const b=e.target.closest('.opt');if(!b||busy)return;
+ busy=true;
+ const q=Q[step];A[q.id]=b.dataset.k;
+ document.querySelectorAll('.opt').forEach(x=>x.classList.toggle('sel',x===b));
+ $('quizAv').innerHTML=av(A);
+ setTimeout(()=>{busy=false;if(step<Q.length-1){step++;renderQ()}else result()},220);
+});
+$('back').addEventListener('click',()=>{if(step>0){step--;renderQ()}});
+$('start').addEventListener('click',()=>{clearInterval(timer);A={};step=0;renderQ();show('quiz')});
+$('retry').addEventListener('click',()=>{A={};step=0;renderQ();show('quiz')});
+
+const opt=id=>Q.find(q=>q.id===id).o.find(o=>o.k===A[id]);
+let R=null;
+let copyText='';
+
+function result(){
+ const miss=Q.findIndex(q=>!opt(q.id));
+ if(miss>=0){step=miss;renderQ();return}
+ const sc={pure:0,chic:0,lovely:0,crush:0,smart:0,sporty:0};
+ Q.forEach(q=>{const o=opt(q.id);if(o&&o.v)for(const k in o.v)sc[k]+=o.v[k]});
+ const order=Object.keys(sc).sort((a,b)=>sc[b]-sc[a]);
+ const total=Object.values(sc).reduce((a,b)=>a+b,0)||1;
+ const top=order[0],sec=order[1];
+ let seed=0;Object.values(A).join('').split('').forEach(c=>seed=(seed*31+c.charCodeAt(0))%9973);
+ const pickN=(arr,n,off)=>{const out=[];for(let i=0;i<n;i++)out.push(arr[(seed+off+i)%arr.length]);return out};
+ const celebs=[...pickN(CELEB[top],2,0),...pickN(CELEB[sec],1,3)];
+
+ const hairT=opt('hair').t,eyeT=opt('eye').t;
+ const title=`${ADJ[top]} ${A.glasses!=='off'?opt('glasses').t+' ':''}${hairT} ${eyeT} 그녀`;
+ const desc=[
+  `${opt('color').t} ${hairT}${BANG[A.bangs]}, ${FACEP[A.face]}에 ${eyeT} 눈매${GLP[A.glasses]}. ${SMILE[A.smile]}`,
+  `${opt('skin').t}에 ${opt('pcolor').t} 컬러가 잘 받고, ${opt('height').t} 키에 ${BUILD[A.build]} 체격이에요. ${opt('outfit').t} 스타일에 ${opt('makeup').t}${ACC[A.acc]}.`,
+  `가까이 가면 ${PERF[A.perfume]} 향이 나고, 목소리는 ${VOICE[A.voice]}.`,
+  `${MB[A.mbti]} ${DRINK[A.drink]} 사람이에요. ${SMOKE[A.smoke]} ${CONTACT[A.contact]} ${DT[A.date]}`
+ ];
+
+ $('resAv').innerHTML=av(A);
+ $('cap').textContent=`${VIBE[top]} × ${VIBE[sec]}`;
+ const d=new Date();$('date').textContent=`${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}.${String(d.getDate()).padStart(2,'0')} 조합 완료`;
+ $('rt').textContent=title;
+ $('rd').innerHTML=desc.map(p=>`<span>${p}</span>`).join(' ');
+ $('tags').innerHTML=Q.map(q=>`<li><span>${q.l}</span>${opt(q.id).t}</li>`).join('');
+ $('vibes').innerHTML=order.slice(0,4).map(k=>{const p=Math.round(sc[k]/total*100);return `<div class="vrow"><span>${VIBE[k]}</span><div class="t"><i style="width:${p}%"></i></div><span class="n">${p}%</span></div>`}).join('');
+ $('celebs').innerHTML=celebs.map((c,i)=>`<div class="celeb"><span class="rank">${i<2?VIBE[top]:VIBE[sec]} 매칭 ${i+1}</span><div class="nm">${c[0]}</div><div class="job">${c[1]}</div><p>${c[2]}</p></div>`).join('');
+ R={title,top,sec,celebs};
+ copyText=`[이상형 조합기] 나의 최종 이상형: ${title}\n${desc.join(' ')}\n분위기: ${VIBE[top]} × ${VIBE[sec]}\n닮은 연예인: ${celebs.map(c=>c[0]).join(', ')}`;
+ $('copy').textContent='결과 복사하기';$('save').textContent='이미지 저장';
+ $('prog').style.width='100%';
+ show('result');
+}
+
+let DL=null;
+try{if(window.claude&&claude.use)claude.use('downloads').then(d=>{DL=d}).catch(()=>{})}catch(e){}
+
+function wrap(ctx,text,x,y,maxW,lh){
+ let line='',lines=[];
+ for(const ch of text){if(ctx.measureText(line+ch).width>maxW&&line){lines.push(line);line=ch}else line+=ch}
+ lines.push(line);lines.forEach((l,i)=>ctx.fillText(l,x,y+i*lh));return y+lines.length*lh;
+}
+async function makePNG(){
+ const c=document.createElement('canvas');c.width=1080;c.height=1500;const x=c.getContext('2d');
+ try{await document.fonts.load('60px Jua');await document.fonts.load('30px "Noto Sans KR"')}catch(e){}
+ x.fillStyle='#ffe3ec';x.fillRect(0,0,1080,1500);
+ x.fillStyle='#fff';x.beginPath();x.roundRect(60,60,960,1380,48);x.fill();
+ const svg=av(A).replace('<svg ','<svg width="900" height="1080" ');
+ const img=new Image();const url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));
+ await new Promise((ok,no)=>{img.onload=ok;img.onerror=no;img.src=url});
+ x.save();x.beginPath();x.roundRect(110,110,860,860,36);x.clip();x.fillStyle='#ffdbe6';x.fillRect(110,110,860,860);
+ x.drawImage(img,110,70,860,1032);x.restore();URL.revokeObjectURL(url);
+ x.textAlign='center';x.fillStyle='#f2306e';x.font='30px "Noto Sans KR",sans-serif';
+ x.fillText(`${VIBE[R.top]} × ${VIBE[R.sec]}`,540,1030);
+ x.fillStyle='#2a1520';x.font='58px Jua,sans-serif';
+ let y=wrap(x,R.title,540,1105,860,70);
+ x.fillStyle='#7d5a69';x.font='30px "Noto Sans KR",sans-serif';
+ y=wrap(x,'닮은 분위기 연예인: '+R.celebs.map(c=>c[0]).join(' · '),540,y+30,860,42);
+ x.fillStyle='#f2306e';x.font='34px Jua,sans-serif';x.fillText('이상형 조합기',540,1395);
+ return await new Promise(ok=>c.toBlob(ok,'image/png'));
+}
+function showImg(blob,msg){
+ $('mimg').src=URL.createObjectURL(blob);$('mmsg').textContent=msg;$('modal').hidden=false;
+}
+$('mclose').addEventListener('click',()=>{$('modal').hidden=true});
+$('save').addEventListener('click',async()=>{
+ const b=$('save');b.textContent='만드는 중…';
+ let blob;
+ try{blob=await makePNG()}catch(e){b.textContent='이미지 저장';return}
+ if(DL){
+  try{await DL.save({filename:'이상형_결과.png',data:blob});b.textContent='저장됐어요!';return}
+  catch(e){if(e&&e.code==='declined'){b.textContent='이미지 저장';return}}
+ }
+ showImg(blob,'이미지를 길게 누르거나 우클릭해서 저장하세요.');b.textContent='이미지 저장';
+});
+$('copy').addEventListener('click',async()=>{
+ try{await navigator.clipboard.writeText(copyText);$('copy').textContent='복사됐어요!'}
+ catch(e){$('copy').textContent='복사가 막혔어요'}
+});
+}
+</script>
+</body>
+</html>
